@@ -289,14 +289,15 @@ public sealed class GameStateBehaviourTests
         foreach (var l in doc.RootElement.GetProperty("lookup").EnumerateArray())
             Assert.Equal(l[4].GetInt32(), db.FindFirstIdByEdges(l[0].GetInt32(), l[1].GetInt32(), l[2].GetInt32(), l[3].GetInt32()));
 
-        // Facts recorded in CSHARP_MIGRATION.md §1.1.
+        // Facts recorded in CSHARP_MIGRATION.md §1.1 (updated with Patch 7.5x cards #474 and #475).
         Assert.Equal(12, db.FindFirstIdByEdges(2, 5, 5, 2)); // 12 and 369 share edges; first wins
-        foreach (int id in new[] { 474, 475 })
-        {
-            var def = db.Get(id);
-            Assert.Equal((0, 0, 0, 0, 0, 0), (def.Up, def.Right, def.Down, def.Left, def.Star, (int)def.TypeId));
-        }
-        Assert.Equal(new[] { 2, 53, 98, 170, 83, 69 }, Enumerable.Range(0, 6).Select(s => db.Cards.Count(c => c.Star == s)).ToArray());
-        Assert.Equal(new[] { 360, 35, 22, 28, 30 }, Enumerable.Range(0, 5).Select(t => db.Cards.Count(c => c.TypeId == t)).ToArray());
+        var card474 = db.Get(474);
+        Assert.Equal((3, 6, 6, 4, 2, 0), (card474.Up, card474.Right, card474.Down, card474.Left, card474.Star, (int)card474.TypeId));
+        var card475 = db.Get(475);
+        Assert.Equal((5, 6, 6, 7, 3, (int)CardTypes.IdOf("兽人")), (card475.Up, card475.Right, card475.Down, card475.Left, card475.Star, (int)card475.TypeId));
+        Assert.Equal(474, db.FindFirstIdByEdges(3, 6, 6, 4));
+        Assert.Equal(475, db.FindFirstIdByEdges(5, 6, 6, 7));
+        Assert.Equal(new[] { 0, 53, 99, 171, 83, 69 }, Enumerable.Range(0, 6).Select(s => db.Cards.Count(c => c.Star == s)).ToArray());
+        Assert.Equal(new[] { 359, 36, 22, 28, 30 }, Enumerable.Range(0, 5).Select(t => db.Cards.Count(c => c.TypeId == t)).ToArray());
     }
 }

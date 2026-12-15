@@ -7,7 +7,7 @@ public readonly record struct CardDef(ushort Id, byte Up, byte Right, byte Down,
 
 /// <summary>
 /// Card database loaded from <c>data/幻卡数据库.csv</c> (UTF-8 BOM, columns read by name).
-/// Includes the all-zero placeholder rows (ids 474/475) exactly like Python's <c>get_all_cards</c>.
+/// Includes every CSV row (including any zero-stat placeholder rows) exactly like Python's <c>get_all_cards</c>.
 /// </summary>
 public sealed class CardDb
 {
