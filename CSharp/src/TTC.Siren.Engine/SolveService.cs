@@ -132,6 +132,7 @@ public sealed class SolveService
         result.BuildMs = Ms(t0, t1);
 
         // 2. Standard search: Fast iterative deepening.
+        int initialEmpties = searchState.AvailableCellCount;
         result.RootMoves = CountRootMoves(searchState);
         var searcher = new FastSearcher(searchState, _db, worker.Tt);
         Action<LevelProgress>? levelCallback = null;
@@ -223,6 +224,30 @@ public sealed class SolveService
             long t3 = Stopwatch.GetTimestamp();
             robust.ElapsedSeconds = Stopwatch.GetElapsedTime(t2, t3).TotalSeconds;
             result.RobustMs = Ms(t2, t3);
+        }
+
+        // 4. Perfect-information PvP trap tie-breaker: when all opponent cards are known and the full tree was solved,
+        //    break ties among moves sharing the exact optimal WDL outcome by maximizing opponent blunder rate and
+        //    avoiding obvious multi-flip/Plus safe replies. Never downgrades a Win to a Draw or a Draw to a Loss.
+        if (req.PerfectInfo && !searchState.IsChaosOnly && stats.DepthCompleted >= initialEmpties)
+        {
+            double elapsedSec = Stopwatch.GetElapsedTime(t0).TotalSeconds;
+            double remainingSec = double.IsPositiveInfinity(req.MaxTime)
+                ? 5.0
+                : Math.Max(0.0, req.MaxTime - elapsedSec - 0.15);
+            if (remainingSec >= 0.05)
+            {
+                var trapState = GameState.FromSnapshot(req.State);
+                var currentFinal = result.Final!.Value;
+                int finalInst = trapState.HandInstance(cur, currentFinal.Slot);
+                var fallbackMove = new Move(finalInst, currentFinal.Row * 3 + currentFinal.Col);
+                int expectedWdl = found.Score > 100.0 ? 1 : found.Score < -100.0 ? -1 : 0;
+                var trap = PvpTrapSelector.Refine(trapState, _db, worker.Tt, cur, fallbackMove, expectedWdl, remainingSec);
+                if (trap.Refined)
+                {
+                    result.Final = Out(trapState, trap.Move);
+                }
+            }
         }
 
         result.TotalMs = Ms(t0);

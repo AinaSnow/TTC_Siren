@@ -254,8 +254,9 @@ public sealed class CompatSearcher
         Stats.NodesSearched++;
         var g = _g;
 
-        if (IsTimeUp()) return Leaf(aiPlayer);
-        if (depth == 0 || g.IsGameOver) return Leaf(aiPlayer);
+        if (IsTimeUp()) return g.IsGameOver ? TerminalLeaf(aiPlayer) : Leaf(aiPlayer);
+        if (g.IsGameOver) return TerminalLeaf(aiPlayer);
+        if (depth == 0) return Leaf(aiPlayer);
 
         ulong h1 = 0, h2 = 0;
         bool useTt = UseTranspositionTable;
@@ -275,7 +276,7 @@ public sealed class CompatSearcher
 
         Span<Move> moves = stackalloc Move[GameState.MaxMoves];
         int n = g.GenerateMoves(moves);
-        if (n == 0) return Leaf(aiPlayer);
+        if (n == 0) return TerminalLeaf(aiPlayer);
 
         Span<double> scores = stackalloc double[GameState.MaxMoves];
         OrderMoves(moves, scores, n);
@@ -429,6 +430,14 @@ public sealed class CompatSearcher
     }
 
     private SearchResult Leaf(int aiPlayer) => new(_eval.EvaluateState(aiPlayer, _aggressive), -1, 0);
+
+    private SearchResult TerminalLeaf(int aiPlayer)
+    {
+        _g.CountCards(out int red, out int blue);
+        int diff = aiPlayer == 0 ? red - blue : blue - red;
+        double score = diff > 0 ? 1000.0 + diff * 10.0 : diff < 0 ? -1000.0 + diff * 10.0 : 0.0;
+        return new(score, -1, 0);
+    }
 
     /// <summary>
     /// Python <c>order_moves</c>: <c>sorted(..., key=evaluate_move, reverse=True)</c>. Scores are computed once in

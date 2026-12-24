@@ -271,6 +271,16 @@ public static class EndgameRobust
             }
 
             double safetyRatio = (double)safetyVotes[i] / count;
+            if (useExact && scenarios.Count == 1)
+            {
+                // All-open exact endgame: never let heuristic cornerRisk overturn a mathematically proven Win > Draw > Loss.
+                double exactVal = worst;
+                double outcomeBase = exactVal > 0.0 ? 1000.0 : exactVal < 0.0 ? -1000.0 : 0.0;
+                double finalExact = outcomeBase + exactVal * 10.0;
+                scored.Add(new RobustMoveScore(moves[i], key, finalExact, safetyRatio, exactVal, 0.0));
+                continue;
+            }
+
             double robust, safetyBonus, cornerPenalty;
             if (aggressive)
             {

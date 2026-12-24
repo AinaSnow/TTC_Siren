@@ -199,8 +199,9 @@ public sealed class FastSearcher
         Stats.NodesSearched++;
         var g = _g;
 
-        if (CheckStop()) return Leaf(aiPlayer);
-        if (depth == 0 || g.IsGameOver) return Leaf(aiPlayer);
+        if (CheckStop()) return g.IsGameOver ? TerminalScore(aiPlayer) : Leaf(aiPlayer);
+        if (g.IsGameOver) return TerminalScore(aiPlayer);
+        if (depth == 0) return Leaf(aiPlayer);
 
         ulong key = g.ZobristHash;
         int ttInst = -1, ttCell = 0;
@@ -229,7 +230,7 @@ public sealed class FastSearcher
 
         Span<Move> moves = stackalloc Move[GameState.MaxMoves];
         int n = g.GenerateMoves(moves);
-        if (n == 0) return Leaf(aiPlayer);
+        if (n == 0) return TerminalScore(aiPlayer);
 
         // The stored move goes first (if it is legal here: it is verified, so a hash collision cannot inject a move).
         int first = 0;
@@ -309,6 +310,16 @@ public sealed class FastSearcher
     }
 
     private double Leaf(int aiPlayer) => _eval.EvaluateState(aiPlayer, _aggressive);
+
+    /// <summary>Exact terminal Win &gt; Draw &gt; Loss score so heuristic edge/position weights never overturn game-over results.</summary>
+    private double TerminalScore(int aiPlayer)
+    {
+        _g.CountCards(out int red, out int blue);
+        int diff = aiPlayer == 0 ? red - blue : blue - red;
+        if (diff > 0) return 1000.0 + diff * 10.0;
+        if (diff < 0) return -1000.0 + diff * 10.0;
+        return 0.0;
+    }
 
     private double ChaosTerminal(int aiPlayer)
     {

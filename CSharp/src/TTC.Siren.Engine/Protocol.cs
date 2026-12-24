@@ -58,6 +58,9 @@ public sealed class SolveRequest
     /// <summary>Seconds. <c>null</c> in the JSON means no limit (Python NaN or +inf); zero or less is "already over".</summary>
     public double MaxTime = double.PositiveInfinity;
 
+    /// <summary>True when all opponent hand cards are known (e.g. All Open); enables perfect-info PvP trap tie-breaking.</summary>
+    public bool PerfectInfo;
+
     public RobustRequest? Robust;
 }
 
@@ -95,6 +98,9 @@ public static class RequestReader
             req.MaxDepth = ReadMaxDepth(Prop(root, "maxDepth"));
             req.MaxTime = ReadMaxTime(Prop(root, "maxTime"));
             req.State = ReadState(Prop(root, "state"), req.Rules);
+
+            if (root.TryGetProperty("perfectInfo", out var pi) && pi.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                req.PerfectInfo = pi.GetBoolean();
 
             if (root.TryGetProperty("robust", out var robust) && robust.ValueKind != JsonValueKind.Null)
                 req.Robust = ReadRobust(robust, req.State);

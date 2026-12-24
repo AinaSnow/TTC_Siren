@@ -700,6 +700,11 @@ def _evaluate_endgame_move_robustly(base_state, move, scenario_states, ai_player
     avg_score = sum(scenario_scores) / len(scenario_scores)
     worst_score = min(scenario_scores)
     safety_ratio = safety_votes / len(scenario_scores)
+    if use_exact_solver and len(scenario_states) == 1:
+        # 全明牌精确残局：严格按 胜 > 平 > 负 与净胜张数排序，不允许启发式 corner_risk 倒挂精确胜负。
+        outcome_base = 1000.0 if worst_score > 0 else (-1000.0 if worst_score < 0 else 0.0)
+        final_exact = outcome_base + worst_score * 10.0
+        return final_exact, safety_ratio, worst_score, 0.0
     if aggressive:
         robust_score = avg_score * 0.75 + worst_score * 0.25
         safety_bonus = safety_ratio * 0.75
@@ -2248,6 +2253,7 @@ def _solve_minimax_with_engine(game_state, data, aggressive_mode, use_endgame_ro
             'aggressive': bool(aggressive_mode),
             'maxDepth': wire_depth,
             'maxTime': wire_time,
+            'perfectInfo': opp_unknown_count == 0,
             'robust': None,
         }
         if use_endgame_robust:

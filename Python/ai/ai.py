@@ -465,6 +465,17 @@ def is_time_up() -> bool:
     """检查是否超时"""
     return time.time() - START_TIME > TIME_LIMIT
 
+def _terminal_score(state: GameState, ai_player_idx: int) -> float:
+    """终局精确胜负分：胜 (+1000 + 10*diff) > 平 (0) > 负 (-1000 + 10*diff)，避免启发式边值/占位分淹没终局胜负。"""
+    red_count, blue_count = state.count_cards()
+    diff = (red_count - blue_count) if ai_player_idx == 0 else (blue_count - red_count)
+    if diff > 0:
+        return 1000.0 + diff * 10.0
+    if diff < 0:
+        return -1000.0 + diff * 10.0
+    return 0.0
+
+
 def _chaos_terminal_score(state: GameState, ai_player_idx: int) -> float:
     """混乱规则终局精确胜负分：胜 (+50 + diff) > 平 (0) > 负 (-50 + diff)。"""
     red_count, blue_count = state.count_cards()
@@ -573,7 +584,7 @@ def _chaos_root(state: GameState, depth: int, ai_player_idx: int, history_table:
     playable_cards = current_player.get_playable_cards(state.rules)
     moves = [(card, pos) for card in playable_cards for pos in state.board.available_positions()]
     if not moves:
-        return SearchResult(evaluate_state(state, ai_player_idx, aggressive), None, path)
+        return SearchResult(_terminal_score(state, ai_player_idx), None, path)
 
     moves = order_moves(moves, state, history_table, aggressive)
     best_move = None
@@ -646,10 +657,13 @@ def minimax(state: GameState, depth: int, alpha: float, beta: float, maximizing:
         
     # 检查时间限制
     if is_time_up():
-        return SearchResult(evaluate_state(state, ai_player_idx, aggressive), None, path)
+        score = _terminal_score(state, ai_player_idx) if state.is_game_over() else evaluate_state(state, ai_player_idx, aggressive)
+        return SearchResult(score, None, path)
         
     # 检查终止条件
-    if depth == 0 or state.is_game_over():
+    if state.is_game_over():
+        return SearchResult(_terminal_score(state, ai_player_idx), None, path)
+    if depth == 0:
         return SearchResult(evaluate_state(state, ai_player_idx, aggressive), None, path)
         
     # 置换表查找
@@ -667,7 +681,7 @@ def minimax(state: GameState, depth: int, alpha: float, beta: float, maximizing:
              for pos in state.board.available_positions()]
              
     if not moves:
-        return SearchResult(evaluate_state(state, ai_player_idx, aggressive), None, path)
+        return SearchResult(_terminal_score(state, ai_player_idx), None, path)
         
     # 移动排序
     moves = order_moves(moves, state, history_table, aggressive)
